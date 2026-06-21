@@ -1,8 +1,8 @@
-# Modern Minesweeper (WJH & WZX Edition)
+# Modern Minesweeper (WJH Edition)
 
 A high-performance, industrial-grade Minesweeper experience built with React 19 and TypeScript. Engineered for algorithmic precision, visual harmony with the Sudoku project, and ultra-smooth gameplay.
 
-**[🎮 Play Now on GitHub Pages](https://wangjiehu.github.io/minesweeper-game)**
+**[🎮 Play Now on GitHub Pages](https://lunora-gather.github.io/minesweeper-game)**
 
 ---
 
@@ -40,4 +40,4 @@ A high-performance, industrial-grade Minesweeper experience built with React 19 
 - **Persistence Layer**: Cross-session game state and history tracking powered by **LocalStorage DB**.
 
 ---
-Developed by **WJH & WZX**
+Developed by **WJH**
