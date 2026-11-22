@@ -1,43 +1,36 @@
-# Modern Minesweeper (WJH Edition)
+# Minesweeper · WJH
 
-A high-performance, industrial-grade Minesweeper experience built with React 19 and TypeScript. Engineered for algorithmic precision, visual harmony with the Sudoku project, and ultra-smooth gameplay.
+[Play on GitHub Pages](https://lunora-gather.github.io/minesweeper-game)
 
-**[🎮 Play Now on GitHub Pages](https://lunora-gather.github.io/minesweeper-game)**
+A browser-based Minesweeper game built with React 18, TypeScript, and Vite.
 
----
+| Difficulty | Board | Mines |
+| --- | --- | ---: |
+| Easy | 9 × 9 | 10 |
+| Medium | 16 × 16 | 40 |
+| Hard | 16 × 30 | 99 |
 
-## 🎮 Player's Guide
+## How to play
 
-### Controls & Mechanics
-- **Reveal Cell**: Left-click to sweep a cell.
-- **Flag Mine**: Right-click to place or remove a flag on a suspected mine.
-- **Chording (Advanced)**: If a revealed number matches the surrounding flag count, **Left-click on the number** to instantly reveal all remaining adjacent tiles.
-- **Global Pause**: Press **`Space`** or the pause button to toggle the game timer at any time.
-- **First-Click Safety**: Your first click (and its 8 neighbors) is mathematically guaranteed to be safe.
+- Click or tap a square to reveal it. The first reveal and its immediate neighbors are safe.
+- Right-click or press **F** on a focused square to toggle a flag. On touchscreens, turn on **Flag mode** and tap to flag. Flags can be placed before the first reveal. The counter goes below zero if you place more flags than there are mines.
+- Click a revealed number to open its unflagged neighbors when the surrounding flag count matches the number. A misplaced flag can cause a loss.
+- Use **Tab** to reach the board, arrow keys to move, and **Enter** or **Space** to use the focused square. Use **Pause** or press **Space** with focus outside an interactive control to pause the game.
+- Open **History** to resume or delete a game. The browser saves the active game, other games, and the theme on this device. The timer stops while manually paused, while a game dialog is open, and while the tab is hidden.
 
-### Layout & Customization
-- **Intelligent Layout**: 
-  - **Easy Mode**: Optimized for mobile/compact feel with controls at the bottom and 20px breathing room.
-  - **Medium/Hard Modes**: Unified top-bar layout aligned perfectly to the board boundaries.
-- **Stable UI**: Fixed-width data displays for 🚩 and ⏱️ to prevent layout shifting during play.
-- **Dark Mode**: Seamless toggle with a vibrant yellow moon, perfectly aligned with the `WJH` signature.
+On narrow screens, scroll the board horizontally to reach all columns.
 
----
+## Development
 
-## 🌟 Difficulties
+Use Node.js 22.12+ (22.x), 24.x, or 26+. Install with `npm ci`, then run:
 
-- **Easy (9x9, 10 Mines)**: Perfect for a quick logic fix.
-- **Medium (16x16, 40 Mines)**: The classic standard.
-- **Hard (16x30, 99 Mines)**: The ultimate test of sweeping speed (features smooth horizontal scrolling).
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Start the development server on port 3000 |
+| `npm run typecheck` | Check TypeScript |
+| `npm test` | Run the rules, session, and storage regression tests |
+| `npm run build` | Type-check and build the static site in `build/` |
+| `npm run preview` | Preview the production build locally |
+| `npm run test:safari` | Build and run the full game flow in macOS Safari. Requires Python 3. Keep the test tab visible. |
 
----
-
-## 🚀 Technical Highlights
-
-- **Fisher-Yates Shuffle**: Mine placement utilizes a true `O(1)` placement logic via 1D array shuffling, ensuring instantaneous generation.
-- **Zero-Copy BFS (Zero-Cascade)**: Optimized sweep algorithm prevents redundant memory re-allocations during large recursive reveals, maintaining a constant 60FPS.
-- **Modular Architecture**: Fully refactored into specialized React components (`Cell`, `Board`, `Header`, `Modals`) for maximum maintainability.
-- **Persistence Layer**: Cross-session game state and history tracking powered by **LocalStorage DB**.
-
----
-Developed by **WJH**
+`npm run deploy` publishes the production build to the existing `gh-pages` branch. The production assets use relative paths so the build works under the repository URL.

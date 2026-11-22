@@ -1,41 +1,53 @@
-import React from 'react';
-import { CellData } from '../utils/minesweeper';
+import { memo } from 'react';
+import type { CellData } from '../utils/minesweeper';
 
 interface CellProps {
   cell: CellData;
-  r: number;
-  c: number;
-  onClick: (r: number, c: number) => void;
-  onContextMenu: (e: React.MouseEvent, r: number, c: number) => void;
+  row: number;
+  col: number;
+  focused: boolean;
+  covered: boolean;
 }
 
-const Cell: React.FC<CellProps> = ({ cell, r, c, onClick, onContextMenu }) => {
+function Cell({ cell, row, col, focused, covered }: CellProps) {
   let content = '';
-  let classes = ['cell'];
+  let label = 'Hidden';
+  const classes = ['cell'];
 
-  if (cell.isRevealed) {
+  if (covered) {
+    label = 'Paused';
+  } else if (cell.isRevealed) {
     classes.push('revealed');
     if (cell.value === 'mine') {
+      label = 'Mine';
       content = '💣';
       classes.push('mine');
-    } else if (cell.value !== 0 && cell.value !== null) {
+    } else if (cell.value) {
+      label = `${cell.value} adjacent mines`;
       content = String(cell.value);
       classes.push(`cell-${cell.value}`);
+    } else {
+      label = 'Empty';
     }
   } else if (cell.isFlagged) {
+    label = 'Flagged';
     classes.push('flagged');
     content = '🚩';
   }
 
   return (
-    <div 
+    <button
+      type="button"
       className={classes.join(' ')}
-      onClick={() => onClick(r, c)}
-      onContextMenu={(e) => onContextMenu(e, r, c)}
+      data-row={row}
+      data-col={col}
+      tabIndex={focused && !covered ? 0 : -1}
+      disabled={covered}
+      aria-label={`Row ${row + 1}, column ${col + 1}: ${label}`}
     >
-      {content}
-    </div>
+      <span aria-hidden="true">{content}</span>
+    </button>
   );
-};
+}
 
-export default React.memo(Cell);
+export default memo(Cell);

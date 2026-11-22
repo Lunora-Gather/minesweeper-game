@@ -7,154 +7,115 @@ export interface CellData {
 }
 
 export type Board = CellData[][];
-
+export type Position = [row: number, column: number];
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 export const DIFFICULTY_SETTINGS = {
-  easy: { rows: 9, cols: 9, mines: 10 },
-  medium: { rows: 16, cols: 16, mines: 40 },
-  hard: { rows: 16, cols: 30, mines: 99 },
-};
+  easy: { label: 'Easy', rows: 9, cols: 9, mines: 10 },
+  medium: { label: 'Medium', rows: 16, cols: 16, mines: 40 },
+  hard: { label: 'Hard', rows: 16, cols: 30, mines: 99 },
+} as const;
 
-export const createEmptyBoard = (rows: number, cols: number): Board => {
-  return Array(rows).fill(null).map(() => 
-    Array(cols).fill(null).map(() => ({
-      value: null,
-      isRevealed: false,
-      isFlagged: false,
-    }))
+export function difficultyLabel(difficulty: Difficulty): string {
+  const { label, rows, cols, mines } = DIFFICULTY_SETTINGS[difficulty];
+  return `${label} (${rows}×${cols}, ${mines} mines)`;
+}
+
+export function createEmptyBoard(rows: number, cols: number): Board {
+  return Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => ({ value: null, isRevealed: false, isFlagged: false })),
   );
-};
+}
 
-export const initializeBoard = (rows: number, cols: number, mines: number, firstClick: [number, number]): Board => {
-  const board = createEmptyBoard(rows, cols);
-  
-  // Fisher-Yates Shuffle for optimal mine placement
-  const totalCells = rows * cols;
-  const availableIndices: number[] = [];
-  
-  for (let i = 0; i < totalCells; i++) {
-    const r = Math.floor(i / cols);
-    const c = i % cols;
-    // Exclude first click and its immediate 8 neighbors to guarantee a safe start
-    if (Math.abs(r - firstClick[0]) <= 1 && Math.abs(c - firstClick[1]) <= 1) {
-      continue;
+export function neighbors(board: Board, [row, col]: Position): Position[] {
+  const result: Position[] = [];
+  for (let r = Math.max(0, row - 1); r <= Math.min(board.length - 1, row + 1); r++) {
+    for (let c = Math.max(0, col - 1); c <= Math.min(board[r].length - 1, col + 1); c++) {
+      if (r !== row || c !== col) result.push([r, c]);
     }
-    availableIndices.push(i);
   }
+  return result;
+}
 
-  // Shuffle the first 'mines' elements
+export function initializeBoard(board: Board, mines: number, [row, col]: Position): Board {
+  const next = board.map(line => line.map(cell => ({ ...cell })));
+  const available: Position[] = [];
+
+  next.forEach((line, r) => line.forEach((_, c) => {
+    if (Math.abs(r - row) > 1 || Math.abs(c - col) > 1) available.push([r, c]);
+  }));
+
   for (let i = 0; i < mines; i++) {
-    const j = i + Math.floor(Math.random() * (availableIndices.length - i));
-    const temp = availableIndices[i];
-    availableIndices[i] = availableIndices[j];
-    availableIndices[j] = temp;
-    
-    // Place mine
-    const mineIndex = availableIndices[i];
-    const r = Math.floor(mineIndex / cols);
-    const c = mineIndex % cols;
-    board[r][c].value = 'mine';
+    const j = i + Math.floor(Math.random() * (available.length - i));
+    [available[i], available[j]] = [available[j], available[i]];
+    const [r, c] = available[i];
+    next[r][c].value = 'mine';
   }
 
-  // Calculate numbers
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (board[r][c].value === 'mine') continue;
+  next.forEach((line, r) => line.forEach((cell, c) => {
+    if (cell.value === 'mine') return;
+    cell.value = neighbors(next, [r, c]).filter(([nr, nc]) => next[nr][nc].value === 'mine').length;
+  }));
+  return next;
+}
 
-      let count = 0;
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const nr = r + dr;
-          const nc = c + dc;
-          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && board[nr][nc].value === 'mine') {
-            count++;
-          }
-        }
-      }
-      board[r][c].value = count;
-    }
+export function revealMines(board: Board): Board {
+  return board.map(row => row.some(cell => cell.value === 'mine' && !cell.isRevealed)
+    ? row.map(cell => cell.value === 'mine' && !cell.isRevealed ? { ...cell, isRevealed: true } : cell)
+    : row);
+}
+
+export function revealAt(board: Board, [row, col]: Position): { board: Board; hitMine: boolean } {
+  const cell = board[row][col];
+  const unchanged = { board, hitMine: false };
+  if (cell.isFlagged) return unchanged;
+
+  let targets: Position[] = [[row, col]];
+  if (cell.isRevealed) {
+    if (!cell.value || cell.value === 'mine') return unchanged;
+    const adjacent = neighbors(board, [row, col]);
+    const flags = adjacent.filter(([r, c]) => board[r][c].isFlagged).length;
+    if (flags !== cell.value) return unchanged;
+    targets = adjacent.filter(([r, c]) => !board[r][c].isFlagged && !board[r][c].isRevealed);
   }
 
-  return board;
-};
-
-// Mutable helper to prevent O(N) memory allocations per cascade step
-const revealCellMutable = (board: Board, startR: number, startC: number): void => {
-  if (board[startR][startC].isRevealed || board[startR][startC].isFlagged) return;
-
-  const rows = board.length;
-  const cols = board[0].length;
-  const stack: [number, number][] = [[startR, startC]];
-
-  while (stack.length > 0) {
-    const [currR, currC] = stack.pop()!;
-    if (board[currR][currC].isRevealed || board[currR][currC].isFlagged) continue;
-
-    board[currR][currC].isRevealed = true;
-
-    if (board[currR][currC].value === 0) {
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const nr = currR + dr;
-          const nc = currC + dc;
-          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !board[nr][nc].isRevealed && !board[nr][nc].isFlagged) {
-            stack.push([nr, nc]);
-          }
-        }
-      }
-    }
-  }
-};
-
-export const revealCell = (board: Board, r: number, c: number): Board => {
-  const newBoard = board.map(row => row.map(cell => ({ ...cell })));
-  revealCellMutable(newBoard, r, c);
-  return newBoard;
-};
-
-export const revealNeighbors = (board: Board, r: number, c: number): { newBoard: Board, hitMine: boolean } => {
-  const cell = board[r][c];
-  if (!cell.isRevealed || cell.value === 'mine' || cell.value === 0 || typeof cell.value !== 'number') {
-    return { newBoard: board, hitMine: false };
+  if (targets.length === 0) return unchanged;
+  if (targets.some(([r, c]) => board[r][c].value === 'mine')) {
+    return { board: revealMines(board), hitMine: true };
   }
 
-  const rows = board.length;
-  const cols = board[0].length;
-  let flagCount = 0;
+  const next = board.slice();
+  const stack: Position[] = [];
 
-  // Count surrounding flags
-  for (let dr = -1; dr <= 1; dr++) {
-    for (let dc = -1; dc <= 1; dc++) {
-      const nr = r + dr;
-      const nc = c + dc;
-      if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && board[nr][nc].isFlagged) {
-        flagCount++;
-      }
-    }
+  function reveal([r, c]: Position) {
+    const current = next[r][c];
+    if (current.isRevealed || current.isFlagged) return;
+
+    if (next[r] === board[r]) next[r] = board[r].slice();
+    next[r][c] = { ...current, isRevealed: true };
+    if (current.value === 0) stack.push([r, c]);
   }
 
-  // If flags match the number, reveal the rest efficiently
-  if (flagCount === cell.value) {
-    const newBoard = board.map(row => row.map(c => ({ ...c })));
-    let hitMine = false;
-
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !newBoard[nr][nc].isRevealed && !newBoard[nr][nc].isFlagged) {
-          if (newBoard[nr][nc].value === 'mine') {
-            hitMine = true;
-            newBoard[nr][nc].isRevealed = true;
-          } else {
-            revealCellMutable(newBoard, nr, nc);
-          }
-        }
-      }
-    }
-    return { newBoard, hitMine };
+  targets.forEach(reveal);
+  while (stack.length) {
+    neighbors(next, stack.pop()!).forEach(reveal);
   }
+  return { board: next, hitMine: false };
+}
 
-  return { newBoard: board, hitMine: false };
-};
+export function toggleFlag(board: Board, [row, col]: Position): Board {
+  const cell = board[row][col];
+  if (cell.isRevealed) return board;
+  const next = board.slice();
+  next[row] = board[row].slice();
+  next[row][col] = { ...cell, isFlagged: !cell.isFlagged };
+  return next;
+}
+
+export function hasWon(board: Board): boolean {
+  return board.every(row => row.every(cell => cell.value === 'mine' || cell.isRevealed));
+}
+
+export function flagsPlaced(board: Board): number {
+  return board.reduce((total, row) => total + row.filter(cell => cell.isFlagged).length, 0);
+}

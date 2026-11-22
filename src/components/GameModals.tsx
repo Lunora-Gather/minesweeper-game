@@ -1,146 +1,124 @@
-import React from 'react';
-import { Difficulty, GameSession } from '../App';
+import { useLayoutEffect, useRef } from 'react';
+import { formatTime } from '../utils/game';
+import type { GameModal, GameSession } from '../utils/game';
+import { DIFFICULTY_SETTINGS, difficultyLabel } from '../utils/minesweeper';
+import type { Difficulty } from '../utils/minesweeper';
 
 interface GameModalsProps {
-  showDiffModal: boolean;
-  showHistoryModal: boolean;
-  deleteId: string | null;
-  showDeleteOthersConfirm: boolean;
-  gameHistory: GameSession[];
-  activeGameId: string | null;
-  onStartNewGame: (diff: Difficulty) => void;
-  onLoadGame: (session: GameSession) => void;
-  onConfirmDelete: (e: React.MouseEvent, id: string) => void;
-  onExecuteDelete: () => void;
-  onExecuteDeleteOthers: () => void;
-  setShowDiffModal: (show: boolean) => void;
-  setShowHistoryModal: (show: boolean) => void;
-  setDeleteId: (id: string | null) => void;
-  setShowDeleteOthersConfirm: (show: boolean) => void;
-  setIsPaused: (paused: boolean) => void;
-  formatTime: (seconds: number) => string;
+  modal: GameModal | null;
+  history: GameSession[];
+  onClose: () => void;
+  onStart: (difficulty: Difficulty) => void;
+  onLoad: (id: string, viaKeyboard: boolean) => void;
+  onConfirm: (id: string | null) => void;
+  onDelete: (id: string | null) => void;
 }
 
-const GameModals: React.FC<GameModalsProps> = ({
-  showDiffModal,
-  showHistoryModal,
-  deleteId,
-  showDeleteOthersConfirm,
-  gameHistory,
-  activeGameId,
-  onStartNewGame,
-  onLoadGame,
-  onConfirmDelete,
-  onExecuteDelete,
-  onExecuteDeleteOthers,
-  setShowDiffModal,
-  setShowHistoryModal,
-  setDeleteId,
-  setShowDeleteOthersConfirm,
-  setIsPaused,
-  formatTime
-}) => {
-  return (
-    <>
-      {/* Game Type Selector Modal */}
-      {showDiffModal && (
-        <div className="modal-overlay" onClick={() => { setIsPaused(false); setShowDiffModal(false); }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h3>Game Type</h3>
-            <button className="modal-btn" onClick={() => onStartNewGame('easy')}>Easy (9x9, 10 Mines)</button>
-            <button className="modal-btn" onClick={() => onStartNewGame('medium')}>Medium (16x16, 40 Mines)</button>
-            <button className="modal-btn" onClick={() => onStartNewGame('hard')}>Hard (16x30, 99 Mines)</button>
-            <p style={{fontSize: '0.8rem', color: '#888', marginTop: '10px'}}>More types coming soon...</p>
-          </div>
-        </div>
-      )}
+const difficulties: Difficulty[] = ['easy', 'medium', 'hard'];
+const statuses = { idle: 'Ready', playing: 'In progress', won: 'Won', lost: 'Lost' };
 
-      {/* History Modal */}
-      {showHistoryModal && (
-        <div className="modal-overlay" onClick={() => { setIsPaused(false); setShowHistoryModal(false); }}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ position: 'relative', marginBottom: '20px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>History</h3>
-              <button 
-                onClick={() => setShowDeleteOthersConfirm(true)}
-                style={{
-                  position: 'absolute',
-                  right: '0',
-                  backgroundColor: '#ffebee',
-                  color: '#e74c3c',
-                  border: 'none',
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontSize: '0.75rem',
-                  fontWeight: 'bold',
-                  cursor: 'pointer'
-                }}
-              >
-                Delete others
+export default function GameModals({ modal, history, onClose, onStart, onLoad, onConfirm, onDelete }: GameModalsProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const kind = modal?.kind;
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (kind) {
+      if (!dialog.open) dialog.showModal();
+      dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [kind]);
+
+  const confirmation = modal?.kind === 'delete' || modal?.kind === 'delete-others';
+  const deleteId = modal?.kind === 'delete' ? modal.id : null;
+  const title = modal?.kind === 'difficulty' ? 'New game'
+    : modal?.kind === 'history' ? 'History'
+    : modal?.kind === 'delete' ? 'Delete this game?'
+    : 'Delete other games?';
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="game-dialog"
+      data-kind={kind}
+      aria-labelledby="dialog-title"
+      onCancel={event => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onClose();
+      }}
+    >
+      {modal && (
+        <div className="dialog-content">
+          <div className="dialog-heading">
+            <h2 id="dialog-title">{title}</h2>
+            {!confirmation && (
+              <button type="button" className="dialog-close" aria-label="Close dialog" data-initial-focus onClick={onClose}>
+                <span aria-hidden="true">×</span>
               </button>
-            </div>
-            <div className="history-list">
-              {gameHistory.length === 0 ? <p>No history yet</p> : 
-                [...gameHistory]
-                .sort((a, b) => {
-                  if (a.id === activeGameId) return -1;
-                  if (b.id === activeGameId) return 1;
-                  return b.lastPlayed - a.lastPlayed;
-                })
-                .map(game => (
-                <div key={game.id} className={`history-item ${activeGameId === game.id ? 'active' : ''}`} onClick={() => onLoadGame(game)}>
-                  <div className="history-info" style={{ flex: 1, paddingRight: '15px' }}>
-                    <div className="history-main-row" style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                      <span className="history-diff">
-                        {game.difficulty === 'easy' ? 'Easy (9x9, 10 Mines)' : 
-                         game.difficulty === 'medium' ? 'Medium (16x16, 40 Mines)' : 
-                         'Hard (16x30, 99 Mines)'}
-                      </span>
-                      <span className={`history-status ${game.gameStatus === 'won' ? 'completed' : 'uncompleted'}`}>
-                        {game.gameStatus === 'won' ? 'Won' : game.gameStatus === 'lost' ? 'Lost' : 'Playing'}
-                      </span>
-                    </div>
-                    <span className="history-time">{formatTime(game.timer)} - {new Date(game.createdAt).toLocaleDateString()} {new Date(game.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                  </div>
-                  <button className="trash-btn" onClick={(e) => onConfirmDelete(e, game.id)}>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-                  </button>
-                </div>
+            )}
+          </div>
+
+          {modal.kind === 'difficulty' && (
+            <div className="difficulty-options">
+              {difficulties.map(difficulty => (
+                <button type="button" className="modal-btn" key={difficulty} onClick={() => onStart(difficulty)}>
+                  {difficultyLabel(difficulty)}
+                </button>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {/* Delete Confirmation Modal */}
-      {deleteId && (
-        <div className="modal-overlay" onClick={() => setDeleteId(null)}>
-          <div className="modal-content confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Delete Record?</h3>
-            <p style={{marginBottom: '25px', color: '#666', fontSize: '0.9rem'}}>Are you sure you want to remove this game history?</p>
-            <div className="confirm-footer">
-              <button className="confirm-btn cancel" onClick={() => setDeleteId(null)}>Cancel</button>
-              <button className="confirm-btn confirm" onClick={onExecuteDelete}>Confirm</button>
-            </div>
-          </div>
-        </div>
-      )}
+          {modal.kind === 'history' && (
+            <>
+              <ul className="history-list">
+                {history.map((game, index) => (
+                  <li key={game.id} className="history-item">
+                    <button type="button" className="history-game" onClick={event => onLoad(game.id, event.detail === 0)}>
+                      <span className="history-diff">
+                        {DIFFICULTY_SETTINGS[game.difficulty].label}
+                        {index === 0 && <span className="history-active"> · Current</span>}
+                      </span>
+                      <span className="history-details">
+                        {game.paused ? 'Paused' : statuses[game.gameStatus]} · {formatTime(game.elapsedMs)} · {new Date(game.createdAt).toLocaleString([], {
+                          month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+                        })}
+                      </span>
+                    </button>
+                    <button type="button" className="trash-btn" aria-label={`Delete ${DIFFICULTY_SETTINGS[game.difficulty].label.toLowerCase()} game ${index + 1}`} onClick={() => onConfirm(game.id)}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                        <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                      </svg>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {history.length > 1 && (
+                <button type="button" className="delete-others" onClick={() => onConfirm(null)}>Delete other games</button>
+              )}
+            </>
+          )}
 
-      {/* Delete Others Confirmation Modal */}
-      {showDeleteOthersConfirm && (
-        <div className="modal-overlay" onClick={() => setShowDeleteOthersConfirm(false)}>
-          <div className="modal-content confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Delete Others?</h3>
-            <p style={{marginBottom: '25px', color: '#666', fontSize: '0.9rem'}}>Are you sure you want to remove all history except the current game?</p>
-            <div className="confirm-footer">
-              <button className="confirm-btn cancel" onClick={() => setShowDeleteOthersConfirm(false)}>Cancel</button>
-              <button className="confirm-btn confirm" onClick={onExecuteDeleteOthers}>Confirm</button>
-            </div>
-          </div>
+          {confirmation && (
+            <>
+              <p className="confirm-message">
+                {deleteId ? 'This game will be removed from History.' : 'Only the current game will be kept.'}
+              </p>
+              <div className="dialog-actions">
+                <button type="button" className="modal-btn" data-initial-focus onClick={onClose}>Cancel</button>
+                <button type="button" className="modal-btn danger" onClick={() => onDelete(deleteId)}>Delete</button>
+              </div>
+            </>
+          )}
         </div>
       )}
-    </>
+    </dialog>
   );
-};
-
-export default GameModals;
+}
